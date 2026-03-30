@@ -46,7 +46,7 @@ CAPTURE_BLOCKSIZE_FALLBACK = 960
 # Deeper queue absorbs brief stdout/pipe stalls without dropping chunks; too shallow +
 # CAPTURE_LATENCY=high (bursty callbacks) caused mass queue_full_drop → USB underruns.
 # Trade-off: more blocks → more cushioning for slow pipe writes; slightly higher latency.
-CAPTURE_QUEUE_BLOCKS_FALLBACK = 48
+CAPTURE_QUEUE_BLOCKS_FALLBACK = 36
 
 # asyncio.sleep after spawning pipeline before health-check (not steady-state latency).
 # API-only wait after spawning pipeline before checking children (does not pad the PCM stream).
@@ -85,7 +85,7 @@ TUNABLE_ENV_VARS: list[dict[str, str]] = [
     },
     {
         "env": "TASCAM_CAPTURE_QUEUE_BLOCKS",
-        "effect": f"Child: PortAudio chunk queue depth (default {CAPTURE_QUEUE_BLOCKS_FALLBACK}).",
+        "effect": f"Child: PortAudio chunk queue depth (default {CAPTURE_QUEUE_BLOCKS_FALLBACK}). Lower = less monitoring delay; raise 48–64 if capture.log shows queue_full_drop.",
     },
     {
         "env": "TASCAM_CAPTURE_QUEUE_DROP_OLDEST",
@@ -141,23 +141,35 @@ TUNABLE_ENV_VARS: list[dict[str, str]] = [
     },
     {
         "env": "TASCAM_USB_PREBUFFER_KB",
-        "effect": "tascam_usb: stdin ring fill (KB) before USB streaming starts (default 18). Lower = snappier first start; too low risks start underrun.",
+        "effect": "tascam_usb: stdin ring fill (KB) before USB starts (default 10). Lower = less delay; raise to 14–16 if start underruns.",
     },
     {
         "env": "TASCAM_USB_TRIM_GRACE_SEC",
-        "effect": "tascam_usb: seconds before startup_shed + latency trim (default 0.25).",
+        "effect": "tascam_usb: seconds before startup_shed + latency trim (default 0.15).",
+    },
+    {
+        "env": "TASCAM_USB_TRIM_SLACK_MS",
+        "effect": "tascam_usb: jitter pad (ms) inside steady-state hi target before headroom (default 22; 12–80). Lower = tighter cap on ring latency.",
     },
     {
         "env": "TASCAM_USB_STARTUP_LIVE_MS",
-        "effect": "tascam_usb: ms of 4ch PCM allowed above prebuffer after one-shot startup_shed (default 68). Lower = snappier first run, higher click risk.",
+        "effect": "tascam_usb: ms of 4ch PCM allowed above prebuffer after one-shot startup_shed (default 42). Lower = snappier first run, higher click risk.",
     },
     {
         "env": "TASCAM_USB_STEADY_TRIM",
         "effect": "tasm_usb: 1 (default) = steady-state latency_trim when ring > hi; 0 = disable (only startup_shed + rare panic shed). Try 0 if robotic bursts persist — bug may be trim/isoch, not virtual cable.",
     },
     {
+        "env": "TASCAM_USB_STEADY_HEADROOM_MS",
+        "effect": "tasm_usb: extra ms above prebuffer+slack before steady trim (default 55; 40–500). Lower = less delay; raise if latency_trim spam or underruns.",
+    },
+    {
         "env": "TASCAM_USB_PROACTIVE_RESYNC_SEC",
-        "effect": "tasm_usb: call resync() on this interval (default 5 s if unset; 0 = off). Hack for stale isoch timing; may add a tiny periodic click.",
+        "effect": "tasm_usb: proactive isoch resync interval in seconds (default 17; 0 = off). Up to 600.",
+    },
+    {
+        "env": "TASCAM_USB_PROACTIVE_BLEND_FRAMES",
+        "effect": "tasm_usb: S24 crossfade after proactive resync — smootherstep linear mix (default 4800 ~100 ms @ 48 k; 0 = off; up to 32768).",
     },
 ]
 
